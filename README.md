@@ -14,34 +14,34 @@ Le projet avance en 8 étapes. Les trois paliers de l'énoncé sont atteints aux
 
 ## Étape 2 : conception
 
-- [ ] Diagramme de classes
-- [ ] Diagramme de paquetages : modèle, contrôle, vue
-- [ ] Squelette Java et dépôt Git
+- [x] Diagramme de classes
+- [x] Diagramme de paquetages : modèle, contrôle, vue
+- [x] Squelette Java et dépôt Git
 
 **Terminé quand** le squelette compile et correspond au diagramme de classes.
 
 ## Étape 3 : éditeur de voies
 
-- [ ] Diagramme de séquence « poser un tronçon »
-- [ ] Tronçon droit, courbe (1/8 de cercle) et aiguillage 2x1
-- [ ] Pose et connexion des tronçons à la souris
-- [ ] Sauvegarde et chargement du réseau
+- [x] Diagramme de séquence « poser un tronçon »
+- [x] Tronçon droit, courbe (1/8 de cercle) et aiguillage 2x1
+- [x] Pose et connexion des tronçons à la souris
+- [x] Sauvegarde et chargement du réseau
 
 **Terminé quand** on dessine une boucle fermée avec un aiguillage.
 
 ## Étape 4 : un train (palier de base)
 
-- [ ] Diagramme d'états-transitions de l'aiguillage
-- [ ] Train animé qui suit les voies et les aiguillages
+- [x] Diagramme d'états-transitions de l'aiguillage
+- [x] Train animé qui suit les voies et les aiguillages
 
 **Terminé quand** un train circule sans erreur sur tout le réseau. Conserver cette version.
 
 ## Étape 5 : concurrence
 
-- [ ] Diagramme d'états-transitions du train
-- [ ] Diagramme de séquence « réserver un canton »
-- [ ] Un thread par train
-- [ ] Réservation des cantons avec `synchronized`, `wait` et `notifyAll`
+- [x] Diagramme d'états-transitions du train
+- [x] Diagramme de séquence « réserver un canton »
+- [x] Un thread par train
+- [x] Réservation des cantons avec `synchronized`, `wait` et `notifyAll`
 
 Un canton regroupe toute la voie unique entre deux points de croisement. Un train le réserve en entier avant d'y entrer.
 
@@ -49,27 +49,27 @@ Un canton regroupe toute la voie unique entre deux points de croisement. Un trai
 
 ## Étape 6 : réseau complet (palier intermédiaire)
 
-- [ ] Diagramme d'activité « traverser une voie unique »
-- [ ] Aiguillages 3x1 et 4x1
-- [ ] Gares
-- [ ] Garages de réparation
+- [x] Diagramme d'activité « traverser une voie unique »
+- [x] Aiguillages 3x1 et 4x1
+- [x] Gares
+- [x] Garages de réparation
 
 **Terminé quand** trois trains roulent en continu, sans collision ni blocage.
 
 ## Étape 7 : anticipation (palier avancé)
 
-- [ ] Plan horaire de chaque train
-- [ ] Diagramme de séquence « ralentir par anticipation »
-- [ ] Communication entre les trains et ralentissement anticipé
-- [ ] Visualisation graphique de l'anticipation
+- [x] Plan horaire de chaque train
+- [x] Diagramme de séquence « ralentir par anticipation »
+- [x] Communication entre les trains et ralentissement anticipé
+- [x] Visualisation graphique de l'anticipation
 
 **Terminé quand** un train ralentit pour éviter un conflit, sans s'arrêter.
 
 ## Étape 8 : finalisation
 
-- [ ] Diagrammes mis à jour selon le code final
-- [ ] Tests : face à face, convergence vers un aiguillage, train rapide derrière un train lent
-- [ ] Rapport
+- [x] Diagrammes mis à jour selon le code final
+- [x] Tests : face à face, convergence vers un aiguillage, train rapide derrière un train lent
+- [x] Rapport
 - [ ] Répétition de la démo
 
 **Terminé quand** la démo se déroule sans erreur et que l'UML correspond au code.

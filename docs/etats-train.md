@@ -1,20 +1,27 @@
-# Diagramme d'états-transitions – `Train` (Étape 5)
+# Diagramme d'états-transitions – `Train` (Étapes 5 à 7)
 
-Ce diagramme décrit le cycle de vie d'un `Train` exécuté dans son propre thread (`Runnable`).
+Cycle de vie d'un `Train` exécuté dans son propre thread (`Runnable`). L'état courant est l'énumération
+`Train.Etat`, lue par l'interface pour colorer le train.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Arrete
+    [*] --> ARRETE
 
-    Arrete --> EnMarche : demarrer() / run()
+    ARRETE --> EN_MARCHE_GLOBAL : run() [canton de départ réservé]
 
-    state EnMarche {
-        [*] --> Circulation
-        Circulation --> EnAttenteCanton : entrée dans un nouveau canton occupé\n[cantonSuivant.reserver(this) -> wait()]
-        EnAttenteCanton --> Circulation : canton libéré\n[notifyAll()]
-        Circulation --> EnAttenteAiguillage : aiguillage non aligné
-        EnAttenteAiguillage --> Circulation : aiguillage basculé
+    state "En service" as EN_MARCHE_GLOBAL
+    state EN_MARCHE_GLOBAL {
+        [*] --> EN_MARCHE
+        EN_MARCHE --> RALENTI : canton suivant occupé à moins de PORTEE_ANTICIPATION\n[essayerReserver() == null]
+        RALENTI --> EN_MARCHE : itinéraire réservé à l'avance\n[essayerReserver() != null]
+        RALENTI --> ATTENTE_SIGNAL : bout du canton atteint, voie toujours occupée\n[reserverPremierDisponible() -> wait()]
+        EN_MARCHE --> ATTENTE_SIGNAL : bout du canton atteint sans itinéraire
+        ATTENTE_SIGNAL --> EN_MARCHE : canton libéré\n[notifyAll()]
+        EN_MARCHE --> A_QUAI : milieu d'une gare de son plan horaire\n[doitSArreter(gare)]
+        A_QUAI --> EN_MARCHE : heure de départ atteinte\n[validerDepart()]
+        EN_MARCHE --> EN_REPARATION : milieu d'un garage [besoinReparation]
+        EN_REPARATION --> EN_MARCHE : révision terminée\n[usure = 0]
     }
 
-    EnMarche --> Arrete : arreter() / InterruptedException\n[liberer(cantonActuel)]
+    EN_MARCHE_GLOBAL --> ARRETE : arreter() / InterruptedException\n[libererTout(this)]
 ```

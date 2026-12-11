@@ -13,6 +13,7 @@ import java.util.Locale;
 import train.modele.Aiguillage;
 import train.modele.Garage;
 import train.modele.Gare;
+import train.modele.PlanHoraire;
 import train.modele.PointConnexion;
 import train.modele.Reseau;
 import train.modele.Train;
@@ -35,7 +36,9 @@ public class ControleurReseau {
     private double angleCourant;
     private int sensCourbe;
     private int compteurId;
+    private int compteurAiguillage;
     private int compteurTrain;
+    private ControleurSimulation simulation;
 
     public ControleurReseau(Reseau reseau) {
         this.reseau = reseau;
@@ -43,7 +46,17 @@ public class ControleurReseau {
         this.angleCourant = 0.0;
         this.sensCourbe = 1;
         this.compteurId = 1;
+        this.compteurAiguillage = 1;
         this.compteurTrain = 1;
+    }
+
+    /** Donne accès à la simulation, pour lancer les trains ajoutés en cours de route. */
+    public void setControleurSimulation(ControleurSimulation simulation) {
+        this.simulation = simulation;
+    }
+
+    private boolean simulationEnCours() {
+        return simulation != null && simulation.estEnCours();
     }
 
     public Reseau getReseau() {
@@ -96,14 +109,21 @@ public class ControleurReseau {
         return construireTroncon("apercu", x, y);
     }
 
-    public void gererClic(double x, double y) {
+    /**
+     * Traite un clic sur le plan avec l'outil actif.
+     *
+     * @return un message à afficher à l'utilisateur, ou null
+     */
+    public String gererClic(double x, double y) {
         switch (outilActif) {
             case SELECTION:
-                basculerAiguillageProche(x, y);
-                break;
+                return basculerAiguillageProche(x, y);
             case SUPPRIMER:
+                if (simulationEnCours()) {
+                    return "Mettez la simulation en pause pour modifier les voies";
+                }
                 supprimerTronconProche(x, y);
-                break;
+                return null;
             case TRONCON_DROIT:
             case TRONCON_COURBE:
             case AIGUILLAGE_2X1:
@@ -111,23 +131,36 @@ public class ControleurReseau {
             case AIGUILLAGE_4X1:
             case GARE:
             case GARAGE:
-                Troncon nouveau = construireTroncon("T" + (compteurId++), x, y);
+                if (simulationEnCours()) {
+                    return "Mettez la simulation en pause pour modifier les voies";
+                }
+                boolean estAiguillage = outilActif == ModeOutil.AIGUILLAGE_2X1
+                        || outilActif == ModeOutil.AIGUILLAGE_3X1 || outilActif == ModeOutil.AIGUILLAGE_4X1;
+                String id = estAiguillage ? "A" + (compteurAiguillage++) : "T" + (compteurId++);
+                Troncon nouveau = construireTroncon(id, x, y);
                 if (nouveau != null) {
                     reseau.ajouterTroncon(nouveau);
                     reseau.connecterTroncon(nouveau, RAYON_AIMANT);
                 }
-                break;
+                return null;
             case TRAIN:
-                ajouterTrainProche(x, y);
-                break;
+                return ajouterTrainProche(x, y);
+            default:
+                return null;
         }
     }
 
-    private void ajouterTrainProche(double x, double y) {
+    private String ajouterTrainProche(double x, double y) {
         Troncon cible = trouverTronconProche(x, y, RAYON_AIMANT * 2);
-        if (cible != null) {
-            reseau.ajouterTrain(new Train("TR" + (compteurTrain++), 90.0, cible, reseau));
+        if (cible == null) {
+            return "Cliquez sur une voie pour y poser un train";
         }
+        Train train = new Train("TR" + (compteurTrain++), PlanHoraire.omnibus(90.0), cible, true, reseau);
+        reseau.ajouterTrain(train);
+        if (simulationEnCours()) {
+            simulation.lancerTrain(train);
+        }
+        return "Train " + train.getId() + " ajouté (omnibus)";
     }
 
     private Troncon construireTroncon(String id, double x, double y) {
@@ -162,11 +195,21 @@ public class ControleurReseau {
         }
     }
 
-    private void basculerAiguillageProche(double x, double y) {
+    private String basculerAiguillageProche(double x, double y) {
         Troncon cible = trouverTronconProche(x, y, RAYON_AIMANT);
-        if (cible instanceof Aiguillage) {
-            ((Aiguillage) cible).basculer();
+        if (!(cible instanceof Aiguillage)) {
+            return null;
         }
+        return basculer((Aiguillage) cible);
+    }
+
+    /** Bascule un aiguillage via le poste de circulation (refusé s'il est réservé par un train). */
+    public String basculer(Aiguillage aiguillage) {
+        if (reseau.getPoste().basculer(aiguillage)) {
+            return aiguillage.getId() + " : voie " + (aiguillage.getPositionActive() + 1) + "/" + aiguillage.getNbEntrees();
+        }
+        Train occupant = aiguillage.getCanton().getOccupant();
+        return aiguillage.getId() + " est verrouillé : réservé par " + (occupant == null ? "un train" : occupant.getId());
     }
 
     private void supprimerTronconProche(double x, double y) {
@@ -226,6 +269,7 @@ public class ControleurReseau {
     public void charger(File fichier) throws IOException {
         reseau.vider();
         compteurId = 1;
+        compteurAiguillage = 1;
         compteurTrain = 1;
         try (BufferedReader in = new BufferedReader(
                 new InputStreamReader(new FileInputStream(fichier), StandardCharsets.UTF_8))) {
@@ -240,7 +284,11 @@ public class ControleurReseau {
                 if (t != null) {
                     reseau.ajouterTroncon(t);
                     reseau.connecterTroncon(t, 2.0);
-                    compteurId++;
+                    if (t instanceof Aiguillage) {
+                        compteurAiguillage++;
+                    } else {
+                        compteurId++;
+                    }
                 }
             }
         }
@@ -249,54 +297,20 @@ public class ControleurReseau {
     public void effacerTout() {
         reseau.vider();
         compteurId = 1;
+        compteurAiguillage = 1;
         compteurTrain = 1;
     }
 
     /**
-     * Construit un réseau de démonstration prêt à être simulé (boucle fermée avec gare et trains).
+     * Construit le réseau de démonstration : un ovale avec deux évitements, deux gares,
+     * un garage de réparation et trois trains (direct, omnibus cadencé, fret).
      */
     public void chargerReseauDemo() {
         effacerTout();
-        double x = 350;
-        double y = 140;
-        double angle = 0.0;
-
-        Gare gare = new Gare("T1", "Gare Centrale", x, y, angle, 120, 600);
-        reseau.ajouterTroncon(gare);
-        PointConnexion fin = gare.getPointsConnexion().get(1);
-
-        TronconDroit d1 = new TronconDroit("T2", fin.getX(), fin.getY(), fin.getAngle(), 100);
-        reseau.ajouterTroncon(d1);
-        reseau.connecterTroncon(d1, 5.0);
-        fin = d1.getPointsConnexion().get(1);
-
-        // Demi-cercle droit (4 x 1/8 de cercle)
-        for (int i = 0; i < 4; i++) {
-            TronconCourbe c = new TronconCourbe("T" + (3 + i), fin.getX(), fin.getY(),
-                    fin.getAngle(), 100, HUITIEME_CERCLE);
-            reseau.ajouterTroncon(c);
-            reseau.connecterTroncon(c, 5.0);
-            fin = c.getPointsConnexion().get(1);
-        }
-
-        TronconDroit d2 = new TronconDroit("T7", fin.getX(), fin.getY(), fin.getAngle(), 220);
-        reseau.ajouterTroncon(d2);
-        reseau.connecterTroncon(d2, 5.0);
-        fin = d2.getPointsConnexion().get(1);
-
-        // Demi-cercle gauche (4 x 1/8 de cercle) pour fermer la boucle
-        for (int i = 0; i < 4; i++) {
-            TronconCourbe c = new TronconCourbe("T" + (8 + i), fin.getX(), fin.getY(),
-                    fin.getAngle(), 100, HUITIEME_CERCLE);
-            reseau.ajouterTroncon(c);
-            reseau.connecterTroncon(c, 5.0);
-            fin = c.getPointsConnexion().get(1);
-        }
-
-        compteurId = 12;
-        reseau.ajouterTrain(new Train("TR1", 95.0, gare, reseau));
-        reseau.ajouterTrain(new Train("TR2", 65.0, d2, reseau));
-        compteurTrain = 3;
+        FabriqueReseau fabrique = FabriqueReseau.construireDemo(reseau);
+        compteurId = fabrique.getProchainNumeroTroncon();
+        compteurAiguillage = fabrique.getProchainNumeroAiguillage();
+        compteurTrain = 1;
     }
 
     private Troncon parserLigne(String[] parts) {

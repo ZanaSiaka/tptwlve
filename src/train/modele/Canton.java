@@ -5,14 +5,20 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Regroupe une voie unique entre deux points de croisement.
- * Un train doit réserver le canton en entier avant d'y entrer.
+ * Zone de voie qu'un seul train peut occuper à la fois.
+ * <p>
+ * Deux sortes de cantons existent :
+ * <ul>
+ * <li>un canton de voie regroupe toute la voie unique comprise entre deux aiguillages ;</li>
+ * <li>chaque aiguillage forme à lui seul un canton, pour que deux trains ne s'y croisent jamais.</li>
+ * </ul>
+ * L'occupant n'est modifié que par le {@link PosteDeCirculation}, sous son verrou.
  */
 public class Canton {
 
     private final String id;
     private final List<Troncon> troncons;
-    private Train occupant;
+    private volatile Train occupant;
 
     public Canton(String id) {
         this.id = id;
@@ -34,25 +40,33 @@ public class Canton {
         return Collections.unmodifiableList(troncons);
     }
 
-    public synchronized void reserver(Train train) throws InterruptedException {
-        while (occupant != null && occupant != train) {
-            wait();
-        }
-        occupant = train;
+    public boolean estAiguillage() {
+        return troncons.size() == 1 && troncons.get(0) instanceof Aiguillage;
     }
 
-    public synchronized void liberer(Train train) {
-        if (occupant == train) {
-            occupant = null;
-            notifyAll();
+    public double getLongueur() {
+        double total = 0.0;
+        for (Troncon t : troncons) {
+            total += t.getLongueur();
         }
+        return total;
     }
 
-    public synchronized boolean estLibre() {
+    public boolean estLibre() {
         return occupant == null;
     }
 
-    public synchronized Train getOccupant() {
+    public Train getOccupant() {
         return occupant;
+    }
+
+    /** Réservé au {@link PosteDeCirculation}, qui l'appelle sous son verrou. */
+    void setOccupant(Train train) {
+        this.occupant = train;
+    }
+
+    @Override
+    public String toString() {
+        return id;
     }
 }

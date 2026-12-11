@@ -1,21 +1,26 @@
-# Diagramme d'états-transitions – `Aiguillage` (Étape 4)
+# Diagramme d'états-transitions – `Aiguillage` (Étapes 4 à 6)
 
-Ce diagramme décrit les états d'un aiguillage 2×1 (et sa généralisation $N \times 1$). L'aiguillage bascule entre ses positions via `basculer()` ou `setPositionActive(index)`.
+Un aiguillage N×1 a une position par branche (`positionActive` de 0 à N-1). C'est aussi un canton
+à lui seul : tant qu'un train l'a réservé, l'utilisateur ne peut plus le basculer
+(`PosteDeCirculation.basculer()` renvoie `false`).
+
+Le train qui réserve l'aiguillage le positionne lui-même :
+- s'il arrive par la pointe, sur la branche qu'il a choisie ;
+- s'il arrive par une branche (talon), sur cette branche.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> BranchePrincipale : positionActive = 0
+    [*] --> Libre
 
-    BranchePrincipale --> BrancheDeviee : basculer() / setPositionActive(1)
-    BrancheDeviee --> BranchePrincipale : basculer() / setPositionActive(0)
-
-    state BranchePrincipale {
-        [*] --> VoieDirecte
-        VoieDirecte : Sortie commune (point 0) ↔ Branche 1
+    state Libre {
+        [*] --> Position0
+        Position0 --> Position1 : basculer() [utilisateur]
+        Position1 --> Position0 : basculer() (2x1)
+        Position1 --> Position2 : basculer() (3x1, 4x1)
+        Position2 --> Position0 : basculer() (3x1)
     }
 
-    state BrancheDeviee {
-        [*] --> VoieDeviee
-        VoieDeviee : Sortie commune (point 0) ↔ Branche 2
-    }
+    Libre --> Verrouille : réservé par un train\n[setPositionActive(position de l'itinéraire)]
+    Verrouille --> Verrouille : basculer() refusé
+    Verrouille --> Libre : le train quitte l'aiguillage\n[liberer() + notifyAll()]
 ```

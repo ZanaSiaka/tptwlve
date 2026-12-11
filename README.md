@@ -1,6 +1,35 @@
-# Roadmap – Gestion concurrente de voies ferrées
+# Gestion concurrente de voies ferrées
 
 Projet n° 12, cours UML/Java
+
+On construit un réseau ferré à la souris (tronçons droits, courbes, aiguillages 2x1, 3x1 et 4x1, gares, garages), puis on y fait circuler plusieurs trains, chacun dans son thread. Un poste de circulation attribue les cantons pour qu'aucun train n'en croise un autre. Les trains ralentissent par anticipation, suivent un plan horaire et passent au garage quand leur usure l'exige.
+
+## Lancer le projet
+
+Il faut Java 25 (le projet Eclipse est configuré en JavaSE-25).
+
+```bash
+javac -d bin $(find src -name '*.java')
+java -cp bin train.vue.FenetrePrincipale    # application
+java -cp bin train.test.TestsValidation     # tests de validation (environ 30 s)
+```
+
+Dans Eclipse, lancer `FenetrePrincipale` (application) ou `TestsValidation` (tests) comme « Java Application ».
+
+L'application s'ouvre sur un réseau de démonstration avec trois trains : un direct rapide (TGV), un omnibus cadencé (TER) et un fret lent qui passe régulièrement au garage. Raccourcis : Espace pour démarrer ou mettre en pause, R pour pivoter l'outil, I pour inverser une courbe, F pour cadrer la vue.
+
+## Organisation du code
+
+| Paquetage | Rôle |
+| --- | --- |
+| `train.modele` | Réseau, tronçons, cantons, itinéraires, poste de circulation, trains, plans horaires |
+| `train.controle` | Édition à la souris, simulation (threads, horloge), construction du réseau de démo |
+| `train.vue` | Fenêtre Swing : plan du réseau, tableau de bord, barre d'outils |
+| `train.test` | Tests de validation des scénarios de l'énoncé |
+
+Diagrammes UML dans [docs/](docs/) : [classes et paquetages](docs/conception.md), [poser un tronçon](docs/sequence-poser-troncon.md), [états de l'aiguillage](docs/etats-aiguillage.md), [états du train](docs/etats-train.md), [réserver un canton](docs/sequence-reserver-canton.md), [traverser une voie unique](docs/activite-voie-unique.md), [ralentir par anticipation](docs/sequence-ralentir-anticipation.md). Le [rapport](docs/rapport.md) décrit les choix techniques.
+
+# Roadmap
 
 Le projet avance en 8 étapes. Les trois paliers de l'énoncé sont atteints aux étapes 4 (base), 6 (intermédiaire) et 7 (avancé). À chaque étape, les diagrammes UML précèdent le code.
 
@@ -43,7 +72,7 @@ Le projet avance en 8 étapes. Les trois paliers de l'énoncé sont atteints aux
 - [x] Un thread par train
 - [x] Réservation des cantons avec `synchronized`, `wait` et `notifyAll`
 
-Un canton regroupe toute la voie unique entre deux points de croisement. Un train le réserve en entier avant d'y entrer.
+Un canton regroupe toute la voie unique entre deux aiguillages, et chaque aiguillage forme son propre canton. Avant de quitter son canton, un train réserve d'un seul coup son itinéraire (les aiguillages à franchir et la voie qui suit) auprès du poste de circulation. Il n'attend donc jamais arrêté sur un aiguillage.
 
 **Terminé quand**, face à face sur une voie unique, un train passe et l'autre attend.
 
@@ -68,7 +97,7 @@ Un canton regroupe toute la voie unique entre deux points de croisement. Un trai
 ## Étape 8 : finalisation
 
 - [x] Diagrammes mis à jour selon le code final
-- [x] Tests : face à face, convergence vers un aiguillage, train rapide derrière un train lent
+- [x] Tests : face à face, convergence vers un aiguillage, train rapide derrière un train lent, réseau complet à trois trains
 - [x] Rapport
 - [ ] Répétition de la démo
 
@@ -94,4 +123,5 @@ En cas de retard, sauter l'étape 7 et stabiliser l'existant. La gestion des con
 - **UML fait après coup :** les diagrammes doivent guider le code, pas en être générés.
 - **Noms différents :** classes et méthodes portent le même nom dans l'UML et en Java.
 - **Verrou par tronçon :** deux trains face à face se bloqueraient au milieu de la voie unique.
+- **Aiguillage sans verrou :** deux trains pourraient s'y croiser ; un train arrêté dessus en attendant la suite peut provoquer un interblocage.
 - **Threads et Swing :** les trains ne modifient jamais l'interface ; un `javax.swing.Timer` redessine.

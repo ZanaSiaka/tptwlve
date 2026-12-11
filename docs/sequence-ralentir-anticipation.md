@@ -1,26 +1,31 @@
 # Diagramme de séquence – « Ralentir par anticipation » (Étape 7)
 
-Ce diagramme illustre la communication entre deux trains et l'utilisation du `PlanHoraire` pour ajuster la vitesse avant qu'un conflit sur un canton ne survienne, évitant ainsi l'arrêt complet.
+À chaque pas de temps, le train regarde la voie devant lui (`Train.PORTEE_ANTICIPATION`, 320 px).
+S'il approche d'un canton qu'il n'a pas encore réservé, il demande l'itinéraire au poste de circulation.
+Si la voie est occupée, il **interroge le train occupant** (communication entre trains) sur l'heure à laquelle
+il libérera le canton, puis règle sa vitesse pour arriver juste après : il ralentit sans s'arrêter.
 
 ```mermaid
 sequenceDiagram
-    participant T2 as Train 2 (suiveur / approchant)
-    participant PH as planHoraire : PlanHoraire
-    participant R as reseau : Reseau
+    participant T2 as Train 2 (qui approche)
+    participant P as poste : PosteDeCirculation
     participant T1 as Train 1 (occupant)
-    participant C as cantonSuivant : Canton
+    participant PH as planHoraire : PlanHoraire
 
-    T2->>PH: getVitesseNominale()
-    T2->>C: estLibre() / getOccupant()
-    alt Canton suivant occupé par T1
-        C-->>T2: occupant = T1
-        T2->>T1: getDistanceRestanteCanton() / getVitesseEffective()
-        T1-->>T2: tempsLiberationEstime
-        T2->>PH: calculerVitesseAnticipee(distanceAvantCanton, tempsLiberationEstime)
-        PH-->>T2: vitesseReduite (> 0)
-        Note over T2: vitesseEffective = vitesseReduite<br/>enRalentissementAnticipe = true
-    else Canton libre et aucun train lent devant
-        T2->>PH: getVitesseNominale()
-        Note over T2: vitesseEffective = vitesseNominale<br/>enRalentissementAnticipe = false
+    T2->>T2: calculerApproche() : signal à distance d
+    T2->>P: itinerairesDepuis(troncon, sortie)
+    P-->>T2: options
+    T2->>P: essayerReserver(T2, options)
+    alt Voie libre
+        P-->>T2: itinéraire réservé d'avance
+        Note over T2: vitesse cible = vitesse nominale
+    else Voie occupée par T1
+        P-->>T2: null
+        T2->>T1: estimerTempsLiberation(canton)
+        T1-->>T2: t (distance restante / vitesse + arrêt en cours)
+        T2->>PH: calculerVitesseAnticipee(d, t + marge)
+        PH-->>T2: vitesse réduite, entre vMin et vNominale
+        Note over T2: etat = RALENTI, trainGenant = T1<br/>la vue trace le lien T2 → T1
+        Note over T2: au pas suivant, nouvel essai :<br/>dès que T1 libère, T2 réserve et réaccélère
     end
 ```

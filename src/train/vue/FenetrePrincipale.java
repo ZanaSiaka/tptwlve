@@ -8,11 +8,14 @@ import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import train.controle.ControleurReseau;
 import train.controle.ControleurSimulation;
 import train.modele.Reseau;
 
+/**
+ * Fenêtre principale : barre d'outils en haut, plan du réseau au centre, tableau de bord à droite.
+ * Raccourcis : Espace = démarrer/pause, R = pivoter, I = inverser, F = cadrer la vue.
+ */
 public class FenetrePrincipale extends JFrame {
 
     private final Reseau reseau;
@@ -23,10 +26,12 @@ public class FenetrePrincipale extends JFrame {
     private final BarreOutils barreOutils;
 
     public FenetrePrincipale() {
-        super("Gestion de Voies Ferrees");
-        setSize(1180, 760);
+        super("Poste de circulation — Gestion concurrente de voies ferrées");
+        setSize(1440, 880);
+        setMinimumSize(new java.awt.Dimension(1100, 680));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
+        getContentPane().setBackground(Theme.FOND);
         setLayout(new BorderLayout());
 
         this.reseau = new Reseau();
@@ -34,7 +39,9 @@ public class FenetrePrincipale extends JFrame {
         this.controleurReseau.chargerReseauDemo();
         this.panneauReseau = new PanneauReseau(reseau, controleurReseau);
         this.controleurSimulation = new ControleurSimulation(reseau, this::rafraichirTout);
-        this.panneauBord = new PanneauBord(reseau, controleurSimulation, panneauReseau);
+        this.controleurReseau.setControleurSimulation(controleurSimulation);
+        this.panneauReseau.setControleurSimulation(controleurSimulation);
+        this.panneauBord = new PanneauBord(reseau, controleurSimulation, controleurReseau, panneauReseau);
         this.barreOutils = new BarreOutils(controleurReseau, controleurSimulation, panneauReseau);
 
         this.panneauReseau.setOnTrainSelectionne(panneauBord::selectionnerTrain);
@@ -49,51 +56,37 @@ public class FenetrePrincipale extends JFrame {
     }
 
     private void rafraichirTout() {
+        barreOutils.mettreAJour();
         panneauReseau.rafraichir();
         panneauBord.rafraichir();
     }
 
-    private void configurerRaccourcis() {
-        var inputMap = getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
-        var actionMap = getRootPane().getActionMap();
-
-        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, 0), "pivoter");
-        actionMap.put("pivoter", new AbstractAction() {
+    private void raccourci(int touche, String nom, Runnable action) {
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(touche, 0), nom);
+        getRootPane().getActionMap().put(nom, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                controleurReseau.pivoter(1);
-                panneauReseau.rafraichir();
-            }
-        });
-
-        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_I, 0), "inverser");
-        actionMap.put("inverser", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                controleurReseau.inverserSensCourbe();
-                panneauReseau.rafraichir();
-            }
-        });
-
-        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "toggleSimulation");
-        actionMap.put("toggleSimulation", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (controleurSimulation.estEnCours()) {
-                    controleurSimulation.arreter();
-                } else {
-                    controleurSimulation.demarrer();
-                }
-                rafraichirTout();
+                action.run();
             }
         });
     }
 
+    private void configurerRaccourcis() {
+        raccourci(KeyEvent.VK_R, "pivoter", () -> {
+            controleurReseau.pivoter(1);
+            panneauReseau.rafraichir();
+        });
+        raccourci(KeyEvent.VK_I, "inverser", () -> {
+            controleurReseau.inverserSensCourbe();
+            panneauReseau.rafraichir();
+        });
+        raccourci(KeyEvent.VK_F, "cadrer", panneauReseau::ajusterVue);
+        raccourci(KeyEvent.VK_SPACE, "simulation", barreOutils::basculerSimulation);
+    }
+
     public static void main(String[] args) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
-        }
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua");
         SwingUtilities.invokeLater(() -> new FenetrePrincipale().setVisible(true));
     }
 }

@@ -1,26 +1,46 @@
 package train.modele;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Modèle global du réseau ferroviaire : tronçons, cantons et trains.
+ * Modèle global du réseau ferroviaire : tronçons, cantons, trains, poste de circulation et horloge.
+ * Les listes sont lues par les threads des trains pendant que l'interface les modifie :
+ * ce sont donc des {@link CopyOnWriteArrayList}.
  */
 public class Reseau {
 
     private final List<Troncon> troncons;
     private final List<Canton> cantons;
     private final List<Train> trains;
+    private final PosteDeCirculation poste;
+    private final Horloge horloge;
+    private final Journal journal;
 
     public Reseau() {
-        this.troncons = new ArrayList<>();
-        this.cantons = new ArrayList<>();
-        this.trains = new ArrayList<>();
+        this.troncons = new CopyOnWriteArrayList<>();
+        this.cantons = new CopyOnWriteArrayList<>();
+        this.trains = new CopyOnWriteArrayList<>();
+        this.poste = new PosteDeCirculation(this);
+        this.horloge = new Horloge();
+        this.journal = new Journal();
+    }
+
+    public PosteDeCirculation getPoste() {
+        return poste;
+    }
+
+    public Horloge getHorloge() {
+        return horloge;
+    }
+
+    public Journal getJournal() {
+        return journal;
     }
 
     public void ajouterTroncon(Troncon troncon) {
@@ -45,9 +65,17 @@ public class Reseau {
             }
         }
         troncons.remove(troncon);
+        for (Train train : trains) {
+            if (train.getTronconActuel() == troncon) {
+                supprimerTrain(train);
+            }
+        }
     }
 
     public void vider() {
+        for (Train train : trains) {
+            train.arreter();
+        }
         troncons.clear();
         cantons.clear();
         trains.clear();
@@ -60,8 +88,9 @@ public class Reseau {
     }
 
     /**
-     * Regroupe automatiquement chaque voie unique (chaîne de tronçons hors aiguillages)
-     * en un Canton unique entre deux points de croisement.
+     * Découpe le réseau en cantons :
+     * chaque voie unique (chaîne de tronçons entre deux aiguillages) forme un canton,
+     * et chaque aiguillage forme son propre canton.
      */
     public void construireCantonsAutomatiques() {
         cantons.clear();
@@ -73,7 +102,14 @@ public class Reseau {
         int index = 1;
 
         for (Troncon depart : troncons) {
-            if (visites.contains(depart) || depart instanceof Aiguillage) {
+            if (visites.contains(depart)) {
+                continue;
+            }
+            if (depart instanceof Aiguillage) {
+                Canton canton = new Canton("X-" + depart.getId());
+                canton.ajouterTroncon(depart);
+                visites.add(depart);
+                cantons.add(canton);
                 continue;
             }
             Canton canton = new Canton("C" + (index++));

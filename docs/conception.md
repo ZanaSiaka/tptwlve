@@ -6,9 +6,9 @@ Ce document reflète l'architecture finale en paquetages et le diagramme de clas
 
 ```mermaid
 flowchart TB
-    vue["train.vue\n(FenetrePrincipale, PanneauReseau, BarreOutils)"]
-    controle["train.controle\n(ControleurReseau, ControleurSimulation, ModeOutil)"]
-    modele["train.modele\n(Reseau, Troncon, Canton, Train, PlanHoraire, PointConnexion)"]
+    vue["train.vue\n(FenetrePrincipale, PanneauReseau, PanneauBord, BarreOutils,\nTheme, Icone, BoutonPlat, CurseurValeur)"]
+    controle["train.controle\n(ControleurReseau, ControleurSimulation, FabriqueReseau, ModeOutil)"]
+    modele["train.modele\n(Reseau, Troncon, Canton, Itineraire, PosteDeCirculation,\nTrain, PlanHoraire, Horloge, Journal, PointConnexion)"]
     test["train.test\n(TestsValidation)"]
 
     vue --> controle
@@ -28,12 +28,19 @@ classDiagram
         -List~Troncon~ troncons
         -List~Canton~ cantons
         -List~Train~ trains
+        -PosteDeCirculation poste
+        -Horloge horloge
+        -Journal journal
+        +getPoste() PosteDeCirculation
+        +getHorloge() Horloge
+        +getJournal() Journal
         +ajouterTroncon(Troncon troncon) void
         +supprimerTroncon(Troncon troncon) void
         +vider() void
         +ajouterCanton(Canton canton) void
         +construireCantonsAutomatiques() void
         +ajouterTrain(Train train) void
+        +supprimerTrain(Train train) void
         +trouverPointProche(double x, double y, double rayon) PointConnexion
         +connecterTroncon(Troncon nouveau, double rayon) void
         +getTroncons() List~Troncon~
@@ -127,40 +134,118 @@ classDiagram
         -List~Troncon~ troncons
         -Train occupant
         +ajouterTroncon(Troncon troncon) void
-        +reserver(Train train) void
-        +liberer(Train train) void
+        +estAiguillage() boolean
+        +getLongueur() double
         +estLibre() boolean
         +getOccupant() Train
+        ~setOccupant(Train train) void
+    }
+
+    class Itineraire {
+        -List~Troncon~ troncons
+        -List~Canton~ cantons
+        -List~Aiguillage~ aiguillages
+        -List~Integer~ positions
+        +getCantons() List~Canton~
+        +getGare() Gare
+        +contientGarage() boolean
+    }
+
+    class PosteDeCirculation {
+        -Reseau reseau
+        +itinerairesDepuis(Troncon courant, PointConnexion sortie) List~Itineraire~
+        +reserverCanton(Train train, Canton canton) void
+        +estDisponible(Train train, Itineraire it) boolean
+        +essayerReserver(Train train, List~Itineraire~ options) Itineraire
+        +reserverPremierDisponible(Train train, List~Itineraire~ options) Itineraire
+        +liberer(Train train, Canton canton) void
+        +libererTout(Train train) void
+        +basculer(Aiguillage aiguillage) boolean
+    }
+
+    class Horloge {
+        -double temps
+        -double facteur
+        -boolean enPause
+        +maintenant() double
+        +demarrer() void
+        +pause() void
+        +reinitialiser() void
+        +setFacteur(double facteur) void
+    }
+
+    class Journal {
+        -Deque~String~ lignes
+        +ajouter(double temps, String message) void
+        +dernieres(int n) List~String~
+        +vider() void
     }
 
     class PlanHoraire {
+        -Type type
+        -List~Arret~ arrets
+        -double periode
         -double vitesseNominale
         -double vitesseMinimale
+        -int indexProchainArret
+        -int cycle
+        +omnibus(double v)$ PlanHoraire
+        +direct(double v)$ PlanHoraire
+        +cadence(double v, double periode, Arret... arrets)$ PlanHoraire
         +getVitesseNominale() double
         +getVitesseMinimale() double
         +calculerVitesseAnticipee(double distanceAvantConflit, double tempsLiberationEstime) double
+        +getProchainArret() Arret
+        +doitSArreter(Gare gare) boolean
+        +calculerDepart(Gare gare, double arrivee) double
+        +validerDepart(double departEffectif) void
+        +getDernierEcart() double
+    }
+
+    class Arret {
+        -String gare
+        -double dureeMinimale
+        -double departPrevu
     }
 
     class Train {
         -String id
         -PlanHoraire planHoraire
-        -double vitesseEffective
+        -Reseau reseau
         -Troncon tronconActuel
         -PointConnexion pointEntree
         -double avancement
+        -double vitesseEffective
+        -Etat etat
+        -Train trainGenant
+        -Canton cantonConvoite
+        -double usure
+        -double seuilUsure
+        -boolean besoinReparation
         -boolean enMarche
-        -boolean enAttenteCanton
-        -boolean enRalentissementAnticipe
-        -Reseau reseau
-        +demarrer() void
-        +arreter() void
-        +evaluerAnticipation() void
-        +avancer(double dt) void
         +run() void
+        +arreter() void
+        +avancer(double dt) void
+        +estimerTempsLiberation(Canton canton) double
+        +envoyerAuGarage() void
+        +getEtat() Etat
+        +getTrainGenant() Train
         +getCoordonnees() double[]
         +getVitesseEffective() double
-        +estEnAttenteCanton() boolean
-        +estEnRalentissementAnticipe() boolean
+        -calculerVitesseCible() double
+        -franchirFinTroncon(Troncon courant, PointConnexion sortie) boolean
+        -choisirOptions(List~Itineraire~ options) List~Itineraire~
+        -marquerArret(Troncon t) void
+    }
+
+    class Etat {
+        <<enumeration>>
+        ARRETE
+        EN_MARCHE
+        RALENTI
+        ATTENTE_SIGNAL
+        A_QUAI
+        EN_REPARATION
     }
 
     class ModeOutil {
@@ -187,7 +272,9 @@ classDiagram
         +pivoter(int pas) void
         +inverserSensCourbe() void
         +calculerApercu(double x, double y) Troncon
-        +gererClic(double x, double y) void
+        +gererClic(double x, double y) String
+        +basculer(Aiguillage aiguillage) String
+        +chargerReseauDemo() void
         +sauvegarder(File fichier) void
         +charger(File fichier) void
     }
@@ -196,9 +283,28 @@ classDiagram
         -Reseau reseau
         -boolean enCours
         -Timer timerAffichage
+        -Map threadsTrains
         +demarrer() void
+        +lancerTrain(Train train) void
         +arreter() void
+        +retirerTrain(Train train) void
+        +reinitialiser() void
+        +setFacteurTemps(double facteur) void
         +estEnCours() boolean
+    }
+
+    class FabriqueReseau {
+        -Reseau reseau
+        -double x
+        -double y
+        -double angle
+        +droit(double longueur) TronconDroit
+        +courbe(double rayon, double angleArc) TronconCourbe
+        +gare(String nom, double longueur, int dureeArretMs) Gare
+        +garage(double longueur, int dureeReparationMs) Garage
+        +aiguillageSimple() Aiguillage
+        +evitement(double longueur, Voie principale, Voie cotePlus, Voie coteMoins) Aiguillage[]
+        +construireDemo(Reseau reseau)$ FabriqueReseau
     }
 
     class FenetrePrincipale {
@@ -206,7 +312,16 @@ classDiagram
         -ControleurReseau controleurReseau
         -ControleurSimulation controleurSimulation
         -PanneauReseau panneauReseau
+        -PanneauBord panneauBord
         -BarreOutils barreOutils
+    }
+
+    class PanneauBord {
+        -Reseau reseau
+        -ControleurSimulation controleurSimulation
+        -ControleurReseau controleurReseau
+        +selectionnerTrain(Train train) void
+        +rafraichir() void
     }
 
     class BarreOutils {
@@ -218,13 +333,29 @@ classDiagram
     class PanneauReseau {
         -Reseau reseau
         -ControleurReseau controleurReseau
+        -double echelle
+        -double decalageX
+        -double decalageY
         +rafraichir() void
+        +ajusterVue() void
+        +afficherMessage(String texte) void
         #paintComponent(Graphics g) void
     }
 
     Reseau "1" o-- "*" Troncon
     Reseau "1" o-- "*" Canton
     Reseau "1" o-- "*" Train
+    Reseau "1" *-- "1" PosteDeCirculation
+    Reseau "1" *-- "1" Horloge
+    Reseau "1" *-- "1" Journal
+    PosteDeCirculation ..> Itineraire : calcule
+    PosteDeCirculation ..> Canton : attribue
+    Itineraire "*" --> "*" Canton
+    Canton "0..1" --> "0..1" Train : occupant
+    Train --> Etat
+    Train ..> PosteDeCirculation : réserve / libère
+    Train ..> Train : estimerTempsLiberation()
+    PlanHoraire "1" *-- "*" Arret
     Troncon "1" *-- "*" PointConnexion
     Troncon "*" --> "0..1" Canton
     Troncon <|-- TronconDroit
@@ -239,11 +370,17 @@ classDiagram
     ControleurReseau --> Reseau
     ControleurReseau --> ModeOutil
     ControleurSimulation --> Reseau
+    ControleurReseau --> ControleurSimulation
+    ControleurReseau ..> FabriqueReseau
+    FabriqueReseau --> Reseau
     FenetrePrincipale --> Reseau
     FenetrePrincipale --> ControleurReseau
     FenetrePrincipale --> ControleurSimulation
     FenetrePrincipale *-- BarreOutils
     FenetrePrincipale *-- PanneauReseau
+    FenetrePrincipale *-- PanneauBord
+    PanneauBord --> Reseau
+    PanneauBord --> ControleurSimulation
     BarreOutils --> ControleurReseau
     BarreOutils --> ControleurSimulation
     BarreOutils --> PanneauReseau

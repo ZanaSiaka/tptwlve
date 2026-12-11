@@ -13,6 +13,7 @@ public class Aiguillage extends Troncon {
     private final double longueur;
     private final double angleDeviation;
     private int positionActive;
+    private volatile boolean modeAutomatique;
 
     public Aiguillage(String id, int nbEntrees, double x, double y, double angle, double longueur, double angleDeviation) {
         super(id);
@@ -23,6 +24,7 @@ public class Aiguillage extends Troncon {
         this.longueur = longueur;
         this.angleDeviation = angleDeviation;
         this.positionActive = 0;
+        this.modeAutomatique = false;
 
         // Point 0 : sortie commune
         pointsConnexion.add(new PointConnexion(x, y, angle + Math.PI));
@@ -70,18 +72,51 @@ public class Aiguillage extends Troncon {
         return angleDeviation;
     }
 
-    public int getPositionActive() {
+    public synchronized int getPositionActive() {
         return positionActive;
     }
 
-    public void setPositionActive(int index) {
+    public synchronized void setPositionActive(int index) {
         if (index >= 0 && index < nbEntrees) {
             this.positionActive = index;
         }
     }
 
-    public void basculer() {
+    public synchronized void basculer() {
         positionActive = (positionActive + 1) % nbEntrees;
+    }
+
+    public boolean estModeAutomatique() {
+        return modeAutomatique;
+    }
+
+    public void setModeAutomatique(boolean modeAutomatique) {
+        this.modeAutomatique = modeAutomatique;
+    }
+
+    /**
+     * En mode automatique, aligne l'aiguillage sur la branche d'arrivée
+     * ou alterne vers une branche libre lorsque le train arrive par la sortie commune.
+     */
+    public synchronized void basculerSiAutomatique(PointConnexion entree) {
+        if (!modeAutomatique || entree == null || pointsConnexion.isEmpty()) {
+            return;
+        }
+        int idx = pointsConnexion.indexOf(entree);
+        if (idx >= 1) {
+            positionActive = idx - 1;
+        } else if (idx == 0) {
+            // Alterne la voie, en privilégiant une branche dont le canton suivant est libre
+            for (int offset = 1; offset <= nbEntrees; offset++) {
+                int candidat = (positionActive + offset) % nbEntrees;
+                Troncon voisin = pointsConnexion.get(candidat + 1).getTronconConnecte();
+                if (voisin != null && (voisin.getCanton() == null || voisin.getCanton().estLibre())) {
+                    positionActive = candidat;
+                    return;
+                }
+            }
+            basculer();
+        }
     }
 
     @Override
@@ -106,7 +141,7 @@ public class Aiguillage extends Troncon {
     }
 
     @Override
-    public PointConnexion getPointSortie(PointConnexion entree) {
+    public synchronized PointConnexion getPointSortie(PointConnexion entree) {
         if (pointsConnexion.isEmpty()) {
             return null;
         }

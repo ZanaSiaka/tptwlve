@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -16,6 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
+import javax.swing.JToggleButton;
 import javax.swing.border.EmptyBorder;
 import train.controle.ControleurSimulation;
 import train.modele.Aiguillage;
@@ -44,6 +46,7 @@ public class PanneauBord extends JPanel {
     private final JPanel zoneCantons;
 
     private Train trainCourant;
+    private Consumer<Train> onTrainSelectionne;
     private boolean miseAJourInterne = false;
     private int dernierNbTrains = -1;
     private int dernierNbAiguillages = -1;
@@ -158,6 +161,10 @@ public class PanneauBord extends JPanel {
         return carte;
     }
 
+    public void setOnTrainSelectionne(Consumer<Train> onTrainSelectionne) {
+        this.onTrainSelectionne = onTrainSelectionne;
+    }
+
     public void selectionnerTrain(Train train) {
         this.trainCourant = train;
         rafraichir();
@@ -169,6 +176,9 @@ public class PanneauBord extends JPanel {
         if (idx >= 0 && idx < trains.size()) {
             trainCourant = trains.get(idx);
             panneauReseau.setTrainSelectionne(trainCourant);
+            if (onTrainSelectionne != null) {
+                onTrainSelectionne.accept(trainCourant);
+            }
             mettreAJourControlesTrain();
         }
     }
@@ -253,24 +263,45 @@ public class PanneauBord extends JPanel {
                 zoneAiguillages.add(vide);
             } else {
                 for (Aiguillage a : aiguillages) {
+                    JPanel ligne = new JPanel(new BorderLayout(4, 0));
+                    ligne.setOpaque(false);
+
                     JButton btn = new JButton();
                     btn.addActionListener(e -> {
                         a.basculer();
                         panneauReseau.rafraichir();
                         rafraichir();
                     });
-                    zoneAiguillages.add(btn);
+
+                    JToggleButton btnAuto = new JToggleButton(a.estModeAutomatique() ? "Auto" : "Manuel",
+                            a.estModeAutomatique());
+                    btnAuto.setFont(new Font("SansSerif", Font.PLAIN, 10));
+                    btnAuto.addActionListener(e -> {
+                        a.setModeAutomatique(btnAuto.isSelected());
+                        btnAuto.setText(btnAuto.isSelected() ? "Auto" : "Manuel");
+                        panneauReseau.rafraichir();
+                    });
+
+                    ligne.add(btn, BorderLayout.CENTER);
+                    ligne.add(btnAuto, BorderLayout.EAST);
+                    zoneAiguillages.add(ligne);
                 }
             }
             zoneAiguillages.revalidate();
             zoneAiguillages.repaint();
         }
         for (int i = 0; i < aiguillages.size() && i < zoneAiguillages.getComponentCount(); i++) {
-            if (zoneAiguillages.getComponent(i) instanceof JButton) {
+            if (zoneAiguillages.getComponent(i) instanceof JPanel) {
+                JPanel ligne = (JPanel) zoneAiguillages.getComponent(i);
                 Aiguillage a = aiguillages.get(i);
-                JButton btn = (JButton) zoneAiguillages.getComponent(i);
-                btn.setText(a.getId() + " (" + a.getNbEntrees() + "x1) : voie "
-                        + (a.getPositionActive() + 1) + "/" + a.getNbEntrees());
+                if (ligne.getComponentCount() >= 2) {
+                    JButton btn = (JButton) ligne.getComponent(0);
+                    btn.setText(a.getId() + " (" + a.getNbEntrees() + "x1) : "
+                            + (a.getPositionActive() + 1) + "/" + a.getNbEntrees());
+                    JToggleButton btnAuto = (JToggleButton) ligne.getComponent(1);
+                    btnAuto.setSelected(a.estModeAutomatique());
+                    btnAuto.setText(a.estModeAutomatique() ? "Auto" : "Manuel");
+                }
             }
         }
     }

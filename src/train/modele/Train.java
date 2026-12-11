@@ -219,6 +219,10 @@ public class Train implements Runnable {
                 return;
             }
 
+            if (suivant instanceof Aiguillage) {
+                ((Aiguillage) suivant).basculerSiAutomatique(nouvelleEntree);
+            }
+
             PointConnexion nouvelleSortie = suivant.getPointSortie(nouvelleEntree);
             if (nouvelleSortie == null) {
                 synchronized (lockEtat) {

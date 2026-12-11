@@ -65,14 +65,14 @@ public class BarreOutils extends JPanel {
         JToolBar barreActions = new JToolBar();
         barreActions.setFloatable(false);
 
-        JButton btnPivoter = new JButton("Pivoter 45°");
+        JButton btnPivoter = new JButton("Pivoter 45°", IconesOutils.pourAction("PIVOTER"));
         btnPivoter.addActionListener(e -> {
             controleurReseau.pivoter(1);
             panneauReseau.rafraichir();
         });
         barreActions.add(btnPivoter);
 
-        JButton btnInverser = new JButton("Inverser sens");
+        JButton btnInverser = new JButton("Inverser sens", IconesOutils.pourAction("INVERSER"));
         btnInverser.addActionListener(e -> {
             controleurReseau.inverserSensCourbe();
             panneauReseau.rafraichir();
@@ -81,7 +81,7 @@ public class BarreOutils extends JPanel {
 
         barreActions.addSeparator();
 
-        JButton btnDemo = new JButton("Réseau démo");
+        JButton btnDemo = new JButton("Réseau démo", IconesOutils.pourAction("DEMO"));
         btnDemo.addActionListener(e -> {
             controleurSimulation.arreter();
             controleurReseau.chargerReseauDemo();
@@ -89,7 +89,7 @@ public class BarreOutils extends JPanel {
         });
         barreActions.add(btnDemo);
 
-        JButton btnEffacer = new JButton("Effacer");
+        JButton btnEffacer = new JButton("Effacer", IconesOutils.pourAction("EFFACER"));
         btnEffacer.addActionListener(e -> {
             controleurSimulation.arreter();
             controleurReseau.effacerTout();
@@ -97,17 +97,17 @@ public class BarreOutils extends JPanel {
         });
         barreActions.add(btnEffacer);
 
-        JButton btnSauvegarder = new JButton("Sauvegarder");
+        JButton btnSauvegarder = new JButton("Sauvegarder", IconesOutils.pourAction("SAUVEGARDER"));
         btnSauvegarder.addActionListener(e -> sauvegarderReseau());
         barreActions.add(btnSauvegarder);
 
-        JButton btnCharger = new JButton("Charger");
+        JButton btnCharger = new JButton("Charger", IconesOutils.pourAction("CHARGER"));
         btnCharger.addActionListener(e -> chargerReseau());
         barreActions.add(btnCharger);
 
         barreActions.addSeparator();
 
-        JButton btnDemarrer = new JButton("▶ Démarrer");
+        JButton btnDemarrer = new JButton("Démarrer", IconesOutils.pourAction("DEMARRER"));
         btnDemarrer.setFont(btnDemarrer.getFont().deriveFont(Font.BOLD));
         btnDemarrer.setForeground(new Color(22, 163, 74));
         btnDemarrer.addActionListener(e -> {
@@ -116,7 +116,7 @@ public class BarreOutils extends JPanel {
         });
         barreActions.add(btnDemarrer);
 
-        JButton btnArreter = new JButton("■ Arrêter");
+        JButton btnArreter = new JButton("Arrêter", IconesOutils.pourAction("ARRETER"));
         btnArreter.setFont(btnArreter.getFont().deriveFont(Font.BOLD));
         btnArreter.setForeground(new Color(220, 38, 38));
         btnArreter.addActionListener(e -> {
@@ -131,7 +131,7 @@ public class BarreOutils extends JPanel {
 
     private void ajouterBoutonOutil(JToolBar barre, String libelle, ModeOutil outil,
                                     ButtonGroup groupe, boolean actif) {
-        JToggleButton bouton = new JToggleButton(libelle, actif);
+        JToggleButton bouton = new JToggleButton(libelle, IconesOutils.pourOutil(outil), actif);
         bouton.addActionListener(e -> controleurReseau.setOutilActif(outil));
         groupe.add(bouton);
         barre.add(bouton);

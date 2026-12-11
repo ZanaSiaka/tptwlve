@@ -48,15 +48,18 @@ public class PanneauReseau extends JPanel {
     private static final Color COULEUR_LIBRE = new Color(234, 88, 12);
     private static final Color COULEUR_CONNECTE = new Color(22, 163, 74);
 
-    private static final Stroke STROKE_BALLAST = new BasicStroke(14.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final Stroke STROKE_BALLAST = new BasicStroke(14.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND);
     private static final Stroke STROKE_TRAVERSES = new BasicStroke(10.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
             10.0f, new float[] { 3.0f, 9.0f }, 0.0f);
-    private static final Stroke STROKE_RAIL = new BasicStroke(3.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final Stroke STROKE_RAIL = new BasicStroke(3.8f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND);
 
     private final Reseau reseau;
     private final ControleurReseau controleurReseau;
     private double sourisX = -1;
     private double sourisY = -1;
+    private boolean enGlisser = false;
+    private double glisserDepartX = -1;
+    private double glisserDepartY = -1;
     private Train trainSelectionne;
     private Consumer<Train> onTrainSelectionne;
     private Runnable onReseauModifie;
@@ -68,25 +71,61 @@ public class PanneauReseau extends JPanel {
 
         MouseAdapter souris = new MouseAdapter() {
             @Override
-            public void mouseClicked(MouseEvent e) {
+            public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && controleurReseau.estOutilPoseTroncon()) {
+                    enGlisser = true;
+                    glisserDepartX = e.getX();
+                    glisserDepartY = e.getY();
+                    sourisX = e.getX();
+                    sourisY = e.getY();
+                    rafraichir();
+                }
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                sourisX = e.getX();
+                sourisY = e.getY();
+                if (enGlisser) {
+                    rafraichir();
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
                     controleurReseau.inverserSensCourbe();
-                } else {
-                    if (controleurReseau.getOutilActif() == ModeOutil.SELECTION) {
-                        Train clique = trouverTrainProche(e.getX(), e.getY());
-                        if (clique != null) {
-                            trainSelectionne = clique;
-                            if (onTrainSelectionne != null) {
-                                onTrainSelectionne.accept(clique);
-                            }
-                            rafraichir();
-                            return;
-                        }
+                    rafraichir();
+                    return;
+                }
+                if (enGlisser) {
+                    enGlisser = false;
+                    double dist = Math.hypot(e.getX() - glisserDepartX, e.getY() - glisserDepartY);
+                    if (dist >= 15.0) {
+                        controleurReseau.poserTronconGlisse(glisserDepartX, glisserDepartY, e.getX(), e.getY());
+                    } else {
+                        controleurReseau.gererClic(glisserDepartX, glisserDepartY);
                     }
-                    controleurReseau.gererClic(e.getX(), e.getY());
                     if (onReseauModifie != null) {
                         onReseauModifie.run();
                     }
+                    rafraichir();
+                    return;
+                }
+                if (controleurReseau.getOutilActif() == ModeOutil.SELECTION) {
+                    Train clique = trouverTrainProche(e.getX(), e.getY());
+                    if (clique != null) {
+                        trainSelectionne = clique;
+                        if (onTrainSelectionne != null) {
+                            onTrainSelectionne.accept(clique);
+                        }
+                        rafraichir();
+                        return;
+                    }
+                }
+                controleurReseau.gererClic(e.getX(), e.getY());
+                if (onReseauModifie != null) {
+                    onReseauModifie.run();
                 }
                 rafraichir();
             }
@@ -178,16 +217,34 @@ public class PanneauReseau extends JPanel {
 
         dessinerGrille(g2);
 
+        // Raccords continus de ballast aux points connectés (supprime tout décalage d'angle)
+        for (Troncon troncon : reseau.getTroncons()) {
+            for (PointConnexion p : troncon.getPointsConnexion()) {
+                if (p.getTronconConnecte() != null) {
+                    g2.setColor(COULEUR_BALLAST);
+                    g2.fill(new Ellipse2D.Double(p.getX() - 7.0, p.getY() - 7.0, 14.0, 14.0));
+                }
+            }
+        }
+
         // Dessin des tronçons du réseau
         for (Troncon troncon : reseau.getTroncons()) {
             dessinerTroncon(g2, troncon, false);
         }
 
-        // Dessin des points de connexion
+        // Raccords continus des rails aux points connectés + repères sur les extrémités libres
         for (Troncon troncon : reseau.getTroncons()) {
+            boolean cantonOccupe = troncon.getCanton() != null && !troncon.getCanton().estLibre();
+            Color couleurRail = cantonOccupe ? COULEUR_LIBRE : COULEUR_VOIE;
             for (PointConnexion p : troncon.getPointsConnexion()) {
-                g2.setColor(p.getTronconConnecte() != null ? COULEUR_CONNECTE : COULEUR_LIBRE);
-                g2.fill(new Ellipse2D.Double(p.getX() - 4, p.getY() - 4, 8, 8));
+                if (p.getTronconConnecte() != null) {
+                    g2.setColor(couleurRail);
+                    g2.fill(new Ellipse2D.Double(p.getX() - 1.9, p.getY() - 1.9, 3.8, 3.8));
+                } else {
+                    g2.setColor(COULEUR_LIBRE);
+                    g2.setStroke(new BasicStroke(1.6f));
+                    g2.draw(new Ellipse2D.Double(p.getX() - 4, p.getY() - 4, 8, 8));
+                }
             }
         }
 
@@ -206,11 +263,20 @@ public class PanneauReseau extends JPanel {
             dessinerTrain(g2, train);
         }
 
-        // Aperçu sous la souris
+        // Aperçu sous la souris (simple survol ou glisser-déposer)
         if (sourisX >= 0 && sourisY >= 0) {
-            Troncon apercu = controleurReseau.calculerApercu(sourisX, sourisY);
-            if (apercu != null) {
-                dessinerTroncon(g2, apercu, true);
+            if (enGlisser && Math.hypot(sourisX - glisserDepartX, sourisY - glisserDepartY) >= 15.0) {
+                Troncon apercuGlisse = controleurReseau.calculerApercuGlisse(
+                        glisserDepartX, glisserDepartY, sourisX, sourisY);
+                if (apercuGlisse != null) {
+                    dessinerTroncon(g2, apercuGlisse, true);
+                    dessinerBadgeLongueur(g2, apercuGlisse.getLongueur(), sourisX, sourisY);
+                }
+            } else {
+                Troncon apercu = controleurReseau.calculerApercu(sourisX, sourisY);
+                if (apercu != null) {
+                    dessinerTroncon(g2, apercu, true);
+                }
             }
         }
 
@@ -228,7 +294,7 @@ public class PanneauReseau extends JPanel {
     }
 
     private void dessinerAideBas(Graphics2D g2) {
-        String texte = "Molette : pivoter 45°  |  Clic droit : inverser sens  |  Clic (Sélection) : basculer aiguillage / sélectionner train";
+        String texte = "Clic ou Glisser-déposer : poser/étirer voie  |  Molette (R) : pivoter 45°  |  Clic droit (I) : inverser";
         g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
         int largeur = g2.getFontMetrics().stringWidth(texte) + 20;
         g2.setColor(new Color(255, 255, 255, 220));
@@ -237,6 +303,18 @@ public class PanneauReseau extends JPanel {
         g2.draw(new RoundRectangle2D.Double(10, getHeight() - 32, largeur, 22, 10, 10));
         g2.setColor(new Color(71, 85, 105));
         g2.drawString(texte, 20, getHeight() - 17);
+    }
+
+    private void dessinerBadgeLongueur(Graphics2D g2, double longueur, double x, double y) {
+        String libelle = Math.round(longueur) + " px";
+        g2.setFont(new Font("SansSerif", Font.BOLD, 11));
+        int w = g2.getFontMetrics().stringWidth(libelle) + 12;
+        int bx = (int) x + 12;
+        int by = (int) y - 24;
+        g2.setColor(new Color(30, 41, 59, 220));
+        g2.fill(new RoundRectangle2D.Double(bx, by, w, 20, 8, 8));
+        g2.setColor(Color.WHITE);
+        g2.drawString(libelle, bx + 6, by + 14);
     }
 
     private void dessinerVoieAvecTraverses(Graphics2D g2, Shape forme, Color couleurRail, boolean apercu) {
@@ -351,9 +429,15 @@ public class PanneauReseau extends JPanel {
             if (i == brancheActive) {
                 continue;
             }
+            Shape branche = new Line2D.Double(origine.getX(), origine.getY(), pts.get(i).getX(), pts.get(i).getY());
+            if (!apercu) {
+                g2.setStroke(STROKE_BALLAST);
+                g2.setColor(COULEUR_BALLAST);
+                g2.draw(branche);
+            }
             g2.setColor(apercu ? COULEUR_APERCU : COULEUR_INACTIVE);
-            g2.setStroke(new BasicStroke(2.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.draw(new Line2D.Double(origine.getX(), origine.getY(), pts.get(i).getX(), pts.get(i).getY()));
+            g2.setStroke(STROKE_RAIL);
+            g2.draw(branche);
         }
 
         if (brancheActive < pts.size()) {
@@ -364,8 +448,8 @@ public class PanneauReseau extends JPanel {
         }
 
         if (!apercu) {
-            g2.setColor(new Color(15, 118, 110));
-            g2.fill(new Ellipse2D.Double(origine.getX() - 6, origine.getY() - 6, 12, 12));
+            g2.setColor(a.estModeAutomatique() ? new Color(37, 99, 235) : new Color(15, 118, 110));
+            g2.fill(new Ellipse2D.Double(origine.getX() - 7, origine.getY() - 7, 14, 14));
             g2.setColor(Color.WHITE);
             g2.fill(new Ellipse2D.Double(origine.getX() - 2.5, origine.getY() - 2.5, 5, 5));
         }

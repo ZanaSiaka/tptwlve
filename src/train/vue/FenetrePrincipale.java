@@ -6,6 +6,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.JTabbedPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -19,12 +20,14 @@ public class FenetrePrincipale extends JFrame {
     private final ControleurReseau controleurReseau;
     private final ControleurSimulation controleurSimulation;
     private final PanneauReseau panneauReseau;
+    private final PanneauVueProfil panneauVueProfil;
+    private final PanneauVueTrain panneauVueTrain;
     private final PanneauBord panneauBord;
     private final BarreOutils barreOutils;
 
     public FenetrePrincipale() {
         super("Gestion de Voies Ferrees");
-        setSize(1180, 760);
+        setSize(1280, 820);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
@@ -33,16 +36,27 @@ public class FenetrePrincipale extends JFrame {
         this.controleurReseau = new ControleurReseau(reseau);
         this.controleurReseau.chargerReseauDemo();
         this.panneauReseau = new PanneauReseau(reseau, controleurReseau);
+        this.panneauVueProfil = new PanneauVueProfil(reseau);
+        this.panneauVueTrain = new PanneauVueTrain(reseau);
         this.controleurSimulation = new ControleurSimulation(reseau, this::rafraichirTout);
         this.panneauBord = new PanneauBord(reseau, controleurSimulation, panneauReseau);
         this.barreOutils = new BarreOutils(controleurReseau, controleurSimulation, panneauReseau);
 
-        this.panneauReseau.setOnTrainSelectionne(panneauBord::selectionnerTrain);
-        this.panneauReseau.setOnReseauModifie(panneauBord::rafraichir);
-        this.barreOutils.setOnReseauChange(panneauBord::rafraichir);
+        this.panneauReseau.setOnTrainSelectionne(train -> {
+            panneauBord.selectionnerTrain(train);
+            panneauVueTrain.setTrainSuivi(train);
+        });
+        this.panneauBord.setOnTrainSelectionne(panneauVueTrain::setTrainSuivi);
+        this.panneauReseau.setOnReseauModifie(this::rafraichirTout);
+        this.barreOutils.setOnReseauChange(this::rafraichirTout);
+
+        JTabbedPane ongletsVues = new JTabbedPane();
+        ongletsVues.addTab("Vue Réseau (dessus)", IconesOutils.pourAction("DEMO"), panneauReseau);
+        ongletsVues.addTab("Vue de profil", IconesOutils.pourAction("TRONCON_DROIT"), panneauVueProfil);
+        ongletsVues.addTab("Vue de train (cabine)", IconesOutils.pourAction("TRAIN"), panneauVueTrain);
 
         add(barreOutils, BorderLayout.NORTH);
-        add(panneauReseau, BorderLayout.CENTER);
+        add(ongletsVues, BorderLayout.CENTER);
         add(panneauBord, BorderLayout.EAST);
 
         configurerRaccourcis();
@@ -50,6 +64,8 @@ public class FenetrePrincipale extends JFrame {
 
     private void rafraichirTout() {
         panneauReseau.rafraichir();
+        panneauVueProfil.rafraichir();
+        panneauVueTrain.rafraichir();
         panneauBord.rafraichir();
     }
 
